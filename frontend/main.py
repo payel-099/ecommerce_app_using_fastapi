@@ -1,0 +1,109 @@
+from fastapi import Depends, FastAPI, HTTPException
+from database import Session as DBSession
+
+import database_models
+from database_models import Product  # ✅ Correct import
+from schemas import ProductCreate, ProductResponse
+from sqlalchemy.orm import Session
+from typing import List
+
+app = FastAPI()
+
+@app.get("/")
+def greet():
+    return {"message": "Welcome to the Python world!"}
+
+
+# 🧠 Temporary in-memory products list (you can later move this to DB)
+products = [
+    Product(id=1, name="Laptop", description="Dell XPS 13", price=1000, quantity=5),
+    Product(id=2, name="Smartphone", description="Google Pixel 6", price=800, quantity=10),
+    Product(id=3, name="Headphones", description="Sony WH-1000XM4", price=350, quantity=15),
+    Product(id=4, name="Smartwatch", description="Apple Watch Series 6", price=400, quantity=8),
+    Product(id=5, name="Tablet", description="iPad Air", price=600, quantity=12),
+    Product(id=6, name="Camera", description="Canon EOS R5", price=3500, quantity=3),
+    Product(id=7, name="Monitor", description="LG UltraFine 5K", price=1300, quantity=7),
+    Product(id=8, name="Keyboard", description="Logitech MX Keys", price=100, quantity=20),
+    Product(id=9, name="Mouse", description="Logitech MX Master 3", price=100, quantity=25),
+    Product(id=10, name="Printer", description="HP LaserJet Pro", price=200, quantity=4)
+]
+
+def get_db():
+    db = DBSession()
+    try:
+        yield db
+    finally:
+        db.close()
+
+def init_db():
+    db = Session()
+
+    for product in products:
+        db.add(database_models.Product())
+        
+    db.commit()
+
+# ✅ Get all products
+@app.get("/")
+def greet():
+    return {"message": "Welcome to the Python world!"}
+
+@app.get("/products", response_model=List[ProductResponse])
+def get_all_products(db: Session = Depends(get_db)):
+    db_products = db.query(database_models.Product).all()
+    return db_products
+
+@app.get("/product/{product_id}", response_model=ProductResponse)
+def get_product_by_id(product_id: int, db: Session = Depends(get_db)):
+    db_product = db.query(database_models.Product).filter(database_models.Product.id == product_id).first()
+    if db_product:
+        return db_product
+    raise HTTPException(status_code=404, detail="Product not found")
+
+
+@app.post("/products", response_model=ProductResponse)
+def add_product(product: ProductCreate,db: Session = Depends(get_db)):
+    new_product = Product(
+        id=len(products) + 1,
+        name=product.name,
+        description=product.description,
+        price=product.price,
+        quantity=product.quantity
+    )
+    db.add(new_product) 
+    db.commit()
+    return new_product
+
+
+@app.put("/products/{product_id}", response_model=ProductResponse)
+def update_product(product_id: int, updated_product: ProductCreate, db: Session = Depends(get_db)):
+    # Fetch existing product from DB
+    product = db.query(Product).filter(Product.id == product_id).first()
+
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    # Update fields
+    product.name = updated_product.name
+    product.description = updated_product.description
+    product.price = updated_product.price
+    product.quantity = updated_product.quantity
+
+    # Commit changes to DB
+    db.commit()
+    db.refresh(product)
+
+    return product
+
+
+@app.delete("/products/{product_id}")
+def delete_product(product_id: int, db: Session = Depends(get_db)):
+    product = db.query(Product).filter(Product.id == product_id).first()
+    
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    db.delete(product)
+    db.commit()
+    
+    return "deleted successfully."

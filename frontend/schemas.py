@@ -1,19 +1,14 @@
 from pydantic import BaseModel
 
-# --- Base Schema (shared fields) ---
-class ProductBase(BaseModel):
+class ProductCreate(BaseModel):
     name: str
     description: str
     price: float
     quantity: int
 
-# --- Used for creating a product ---
-class ProductCreate(ProductBase):
-    pass
-
-# --- Used for returning data (includes ID) ---
-class ProductResponse(ProductBase):
+class ProductResponse(ProductCreate):
     id: int
 
     class Config:
-        orm_mode = True  # ✅ enables ORM compatibility for SQLAlchemy models
+        from_attributes = True  # replaces orm_mode=True
+        orm_mode = True

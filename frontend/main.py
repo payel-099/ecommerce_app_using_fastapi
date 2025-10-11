@@ -1,13 +1,26 @@
 from fastapi import Depends, FastAPI, HTTPException
 from database import Session as DBSession
+from fastapi.middleware.cors import CORSMiddleware
 
 import database_models
 from database_models import Product  # ✅ Correct import
 from schemas import ProductCreate, ProductResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
+from database import engine
 from typing import List
+import database_models   
 
 app = FastAPI()
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 @app.get("/")
 def greet():
@@ -53,7 +66,7 @@ def get_all_products(db: Session = Depends(get_db)):
     db_products = db.query(database_models.Product).all()
     return db_products
 
-@app.get("/product/{product_id}", response_model=ProductResponse)
+@app.get("/products/{product_id}", response_model=ProductResponse)
 def get_product_by_id(product_id: int, db: Session = Depends(get_db)):
     db_product = db.query(database_models.Product).filter(database_models.Product.id == product_id).first()
     if db_product:
@@ -62,17 +75,19 @@ def get_product_by_id(product_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/products", response_model=ProductResponse)
-def add_product(product: ProductCreate,db: Session = Depends(get_db)):
+def add_product(product: ProductCreate, db: Session = Depends(get_db)):
     new_product = Product(
-        id=len(products) + 1,
         name=product.name,
         description=product.description,
         price=product.price,
         quantity=product.quantity
     )
-    db.add(new_product) 
+    db.add(new_product)
     db.commit()
+    db.refresh(new_product)
     return new_product
+
+
 
 
 @app.put("/products/{product_id}", response_model=ProductResponse)

@@ -78,11 +78,8 @@ def get_product_by_id(product_id: int, db: Session = Depends(get_db)):
     raise HTTPException(status_code=404, detail="Product not found")
 
 
-@app.post("/products/", response_model=ProductResponse, status_code=201)
-async def add_product(request: Request, db: Session = Depends(get_db)):
-    data = await request.json()
-    print("Incoming JSON:", data)
-    product = ProductCreate(**data)
+@app.post("/products/", response_model=ProductResponse, status_code=200)
+async def add_product(product: ProductCreate, db: Session = Depends(get_db)):
     new_product = Product(
         name=product.name,
         description=product.description,
@@ -92,6 +89,7 @@ async def add_product(request: Request, db: Session = Depends(get_db)):
     db.add(new_product)
     db.commit()
     db.refresh(new_product)
+    print(new_product.id)  
     return new_product
 
 

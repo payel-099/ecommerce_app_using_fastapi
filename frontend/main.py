@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from database import Session as DBSession
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,18 +8,22 @@ from schemas import ProductCreate, ProductResponse
 from sqlalchemy.orm import Session, sessionmaker
 from database import engine
 from typing import List
-import database_models   
+import database_models
 
 app = FastAPI()
 
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["http://localhost:3000","http://127.0.0.1:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+@app.on_event("startup")
+def on_startup():
+    # Create tables if they do not exist
+    database_models.Base.metadata.create_all(bind=engine)
 
 
 @app.get("/")
@@ -61,7 +65,7 @@ def init_db():
 def greet():
     return {"message": "Welcome to the Python world!"}
 
-@app.get("/products", response_model=List[ProductResponse])
+@app.get("/products/", response_model=List[ProductResponse])
 def get_all_products(db: Session = Depends(get_db)):
     db_products = db.query(database_models.Product).all()
     return db_products
@@ -74,8 +78,11 @@ def get_product_by_id(product_id: int, db: Session = Depends(get_db)):
     raise HTTPException(status_code=404, detail="Product not found")
 
 
-@app.post("/products", response_model=ProductResponse)
-def add_product(product: ProductCreate, db: Session = Depends(get_db)):
+@app.post("/products/", response_model=ProductResponse, status_code=201)
+async def add_product(request: Request, db: Session = Depends(get_db)):
+    data = await request.json()
+    print("Incoming JSON:", data)
+    product = ProductCreate(**data)
     new_product = Product(
         name=product.name,
         description=product.description,
